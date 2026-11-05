@@ -168,6 +168,27 @@ window.__ModuleLoader__.load({
 }
 .umd-chip:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,.12)); }
 .umd-chip[data-busy="true"] { opacity: .75; }
+.umd-glyph { display: inline-block; line-height: 1; }
+/* The progress readout and the label collapse together; see the media query. */
+.umd-chipText { display: inline-block; }
+/*
+ * Narrow windows: the composer row is the tightest space in the app, and this
+ * control is one of several sitting in it. Below the breakpoint the button keeps
+ * only its glyph, so the row does not wrap or squeeze the model seat.
+ *
+ * The title attribute is the label's fallback — it stays reachable on hover, and
+ * the accessible name is carried by the button's own label rather than by the
+ * hidden span. A CSS-only collapse is deliberate: it reacts during the same
+ * frame the window resizes in, where a JS measurement would lag by a frame and
+ * flicker while dragging.
+ */
+@media (max-width: 720px) {
+  .umd-chipText { display: none; }
+  .umd-chip { padding: 0; width: 24px; justify-content: center; gap: 0; }
+}
+@media (max-width: 520px) {
+  .umd-panel { width: min(340px, calc(100vw - 24px)); }
+}
 .umd-panel {
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 40;
   width: 340px; max-height: min(70vh, 560px); overflow: auto;
@@ -439,13 +460,23 @@ window.__ModuleLoader__.load({
 
         // The chip is only the button; the container below supplies the
         // positioning context and the ref that outside-clicks are judged against.
+        //
+        // The glyph always renders and the text collapses under a media query, so
+        // `aria-label` carries the accessible name independently of what is
+        // visually shown: hiding the span with CSS would otherwise erase the
+        // button's only text content from the accessibility tree.
+        const chipText = busy && run !== null
+          ? fill(t('progress'), { done: run.done, total: run.total })
+          : t('chip')
         const chip = h('button', {
           type: 'button',
           className: 'umd-chip',
           'data-busy': busy ? 'true' : 'false',
+          'data-open': open ? 'true' : 'false',
           'aria-expanded': open ? 'true' : 'false',
           'aria-haspopup': 'dialog',
-          title: t('title'),
+          'aria-label': t('title'),
+          title: `${t('title')} · ${chipText}`,
           onClick: () => {
             setOpen((value) => !value)
             if (phase === 'done' || phase === 'error') {
@@ -454,10 +485,8 @@ window.__ModuleLoader__.load({
             }
           },
         },
-        h('span', null, '⇉'),
-        h('span', null, busy && run !== null
-          ? fill(t('progress'), { done: run.done, total: run.total })
-          : t('chip')),
+        h('span', { className: 'umd-glyph', 'aria-hidden': 'true' }, '⇉'),
+        h('span', { className: 'umd-chipText' }, chipText),
         )
 
         if (!open) return h('div', { className: 'umd-wrap', ref: wrapRef }, chip)
