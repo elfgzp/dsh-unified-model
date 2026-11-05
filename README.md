@@ -13,6 +13,14 @@ This plugin adds that missing control to the composer row:
                    ^ the shipped model picker, untouched
 ```
 
+In a narrow window the button collapses to its glyph so it stops competing for room with the model picker:
+
+```
+[⇉]  [ deepseek-v4.1-flash ▾ ]
+```
+
+The same control stays reachable either way — the full name lives in the button's `title` and `aria-label`, so the icon-only form is not an unlabelled mystery.
+
 Open it, pick a provider, a model and a thinking effort, and choose the scope:
 
 | Option | Effect |
