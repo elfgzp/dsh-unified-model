@@ -265,6 +265,8 @@ window.__ModuleLoader__.load({
         const [run, setRun] = React.useState(null)
         const [error, setError] = React.useState(null)
         const timer = React.useRef(null)
+        /** The chip+panel container; outside clicks are judged against it. */
+        const wrapRef = React.useRef(null)
 
         /** Stop the poll timer; safe to call repeatedly. */
         const stopPolling = React.useCallback(() => {
@@ -275,6 +277,47 @@ window.__ModuleLoader__.load({
         }, [])
 
         React.useEffect(() => stopPolling, [stopPolling])
+
+        /**
+         * Dismiss the panel the way any popup is expected to close: a pointer
+         * press anywhere outside it, or Escape.
+         *
+         * Both listeners are attached only while the panel is open, and the
+         * outside test is containment of the whole chip+panel container — the
+         * chip must stay clickable to toggle the panel shut. `pointerdown`
+         * rather than `click` means a press on a scrollbar, a select, or any
+         * non-button surface counts, and using the capture phase makes it fire
+         * before the surface under the cursor can swallow it.
+         *
+         * The listener is registered in an effect, so it lands after the click
+         * that opened the panel has finished dispatching and cannot close it
+         * again immediately.
+         */
+        React.useEffect(() => {
+          if (!open) return undefined
+          if (typeof document === 'undefined') return undefined
+
+          const onPointerDown = (event) => {
+            const wrap = wrapRef.current
+            const target = event.target
+            if (wrap === null || target === null) return
+            if (typeof wrap.contains === 'function' && wrap.contains(target)) return
+            setOpen(false)
+          }
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              setOpen(false)
+            }
+          }
+
+          document.addEventListener('pointerdown', onPointerDown, true)
+          document.addEventListener('keydown', onKeyDown, true)
+          return () => {
+            document.removeEventListener('pointerdown', onPointerDown, true)
+            document.removeEventListener('keydown', onKeyDown, true)
+          }
+        }, [open])
 
         /** Adopt a fresh `/state` payload, keeping a manual choice when it still exists. */
         const adopt = React.useCallback((data) => {
@@ -394,28 +437,30 @@ window.__ModuleLoader__.load({
         const busy = phase === 'running'
         const canApply = provider !== '' && model !== '' && !busy
 
-        const chip = h('div', { className: 'umd-wrap' },
-          h('button', {
-            type: 'button',
-            className: 'umd-chip',
-            'data-busy': busy ? 'true' : 'false',
-            title: t('title'),
-            onClick: () => {
-              setOpen((value) => !value)
-              if (phase === 'done' || phase === 'error') {
-                setPhase('idle')
-                setError(null)
-              }
-            },
+        // The chip is only the button; the container below supplies the
+        // positioning context and the ref that outside-clicks are judged against.
+        const chip = h('button', {
+          type: 'button',
+          className: 'umd-chip',
+          'data-busy': busy ? 'true' : 'false',
+          'aria-expanded': open ? 'true' : 'false',
+          'aria-haspopup': 'dialog',
+          title: t('title'),
+          onClick: () => {
+            setOpen((value) => !value)
+            if (phase === 'done' || phase === 'error') {
+              setPhase('idle')
+              setError(null)
+            }
           },
-          h('span', null, '⇉'),
-          h('span', null, busy && run !== null
-            ? fill(t('progress'), { done: run.done, total: run.total })
-            : t('chip')),
-          ),
+        },
+        h('span', null, '⇉'),
+        h('span', null, busy && run !== null
+          ? fill(t('progress'), { done: run.done, total: run.total })
+          : t('chip')),
         )
 
-        if (!open) return chip
+        if (!open) return h('div', { className: 'umd-wrap', ref: wrapRef }, chip)
 
         /** Rows: loading, the pickers, progress, failures. */
         const children = []
@@ -551,7 +596,7 @@ window.__ModuleLoader__.load({
           children.push(h('div', { key: 'err', className: 'umd-err' }, error))
         }
 
-        return h('div', { className: 'umd-wrap' },
+        return h('div', { className: 'umd-wrap', ref: wrapRef },
           chip,
           h('div', { className: 'umd-panel', role: 'dialog', 'aria-label': t('title') }, children),
         )
