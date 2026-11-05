@@ -1,0 +1,5 @@
+# Bundle layer for the unified model/effort control: one Host row that owns the
+# batch routes, and its browser half declared through `dsh.client`.
+- insert:
+    - id: unified-model
+      name: 'dsh-unified-model'
