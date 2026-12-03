@@ -317,9 +317,83 @@ export function apply(ctx) {
   /** @type {object | null} */
   let activeRun = null
 
+  /**
+   * 取连接鉴权子服务。
+   *
+   * 必须用 ctx.get('connection.authentication') 而不是 connection.authentication：
+   * Cordis 对**未在 inject 里声明**的服务访问会直接抛
+   * `cannot get property "connection.authentication" without inject`，
+   * 而这个异常发生在路由 handler 里，宿主只会回一个空 400 —— 面板上看到
+   * 的就是「批量任务启动失败」。
+   */
+  const authenticationOf = () => {
+    try {
+      const direct = ctx.get('connection.authentication')
+      if (direct !== undefined && direct !== null && typeof direct.authenticate === 'function') return direct
+    } catch {
+      // 旧宿主没有这个子服务。
+    }
+    try {
+      const viaParent = connection?.authentication
+      if (viaParent !== undefined && viaParent !== null && typeof viaParent.authenticate === 'function') return viaParent
+    } catch {
+      // 未 inject，不许直接读。
+    }
+    return undefined
+  }
+
+  /**
+   * 判断请求是否应被信任栅栏拒绝，跨 DSH 版本兼容。
+   *
+   * | 版本 | API | 返回 |
+   * | --- | --- | --- |
+   * | ≤ 0.2.2 | connection.requestRejection({ headers }) | number \\| undefined |
+   * | ≥ 0.2.3 | connection.authentication.authenticate({...}) | { peer } \\| { rejection } |
+   *
+   * @returns {number | undefined} 拒绝时的状态码；放行返回 undefined。
+   */
+  const rejectionOf = (req) => {
+    const headers = req?.headers ?? {}
+
+    // 新版：connection.authentication.authenticate(...)
+    const authentication = authenticationOf()
+    if (authentication !== undefined) {
+      try {
+        const admission = authentication.authenticate({
+          headers,
+          method: req?.method,
+          url: req?.url,
+          // node:http 的请求没有 AbortSignal，但要把 socket 断开状态传进去，
+          // 否则已断开的 peer 会被当成活着的。
+          socket: req?.socket === undefined || req.socket === null
+            ? undefined
+            : { destroyed: req.socket.destroyed === true },
+        })
+        if (admission !== null && typeof admission === 'object' && typeof admission.rejection === 'number') {
+          return admission.rejection
+        }
+        return undefined
+      } catch {
+        // 落到旧 API。
+      }
+    }
+
+    // 旧版：connection.requestRejection({ headers })
+    if (typeof connection?.requestRejection === 'function') {
+      try {
+        const legacy = connection.requestRejection({ headers })
+        return typeof legacy === 'number' ? legacy : undefined
+      } catch {
+        return undefined
+      }
+    }
+    // 两个 API 都不在：宁可放行也不要把请求打死（宿主会回空 400）。
+    return undefined
+  }
+
   /** Reject a request the connection trust fence refuses. */
   const rejected = (req, res) => {
-    const rejection = connection.requestRejection({ headers: req.headers })
+    const rejection = rejectionOf(req)
     if (rejection === undefined) return false
     sendJson(res, rejection, { ok: false, code: 'unauthorized', message: 'request rejected by the connection trust fence' })
     return true

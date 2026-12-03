@@ -62,6 +62,11 @@ window.__ModuleLoader__.load({
         errorModel: 'The catalog does not list that model.',
         errorEffort: 'That model does not publish this thinking effort.',
         errorUnknown: 'The batch could not be started.',
+        errorUnauthorized: 'The request was rejected by the connection trust fence.',
+        errorBadRequest: 'The request was malformed.',
+        errorApplyFailed: 'Could not write the model selection to every session.',
+        errorStateFailed: 'Could not read the current state.',
+        errorSerializeFailed: 'The response could not be serialized.',
         retry: 'Try again',
         reload: 'Reload',
         noEffort: 'This model publishes no thinking levels.',
@@ -97,6 +102,11 @@ window.__ModuleLoader__.load({
         errorModel: '模型目录里没有这个模型。',
         errorEffort: '该模型不支持这个思考档位。',
         errorUnknown: '批量任务启动失败。',
+        errorUnauthorized: '请求被连接信任栅栏拒绝，请刷新页面重试。',
+        errorBadRequest: '请求格式不正确。',
+        errorApplyFailed: '写入每个会话的模型选择时失败。',
+        errorStateFailed: '读取当前状态失败。',
+        errorSerializeFailed: '响应无法序列化。',
         retry: '重试',
         reload: '重新读取',
         noEffort: '该模型没有公布思考档位。',
@@ -109,6 +119,13 @@ window.__ModuleLoader__.load({
       'busy': 'errorBusy',
       'model-unknown': 'errorModel',
       'effort-unsupported': 'errorEffort',
+      // 后端还有这些码，之前没有映射，全部落到 errorUnknown（「批量任务启动失败」），
+      // 用户看不出到底是什么问题。
+      'unauthorized': 'errorUnauthorized',
+      'bad-request': 'errorBadRequest',
+      'apply-failed': 'errorApplyFailed',
+      'state-failed': 'errorStateFailed',
+      'serialize-failed': 'errorSerializeFailed',
     }
 
     /** Put a finished count into localized copy. */
