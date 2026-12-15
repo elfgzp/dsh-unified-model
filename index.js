@@ -142,6 +142,10 @@ export function alreadyMatches(current, target) {
  * and can reject for reasons that are per-session (a foreign write handle, a
  * model the adapter refuses). Those are reported, never thrown past the batch.
  *
+ * The model catalog is read through `readCatalog()`: DSH 0.2.3 moved it from
+ * `sessionController.modelCatalog()` to `ctx.modelController.catalog()`, so the
+ * helper picks whichever API the running host exposes.
+ *
  * @param {object} sessionController - the host session controller.
  * @param {string} sessionId - target session identity.
  * @param {object} target - `{ provider, model, reasoningEffort? }`.
@@ -410,6 +414,31 @@ export function apply(ctx) {
     }
   }
 
+  /**
+   * Read the model catalog through the API the running DSH exposes.
+   *
+   * | 版本 | API |
+   * | --- | --- |
+   * | ≤ 0.2.2 | sessionController.modelCatalog() |
+   * | ≥ 0.2.3 | ctx.modelController.catalog() |
+   *
+   * `modelCatalog` was removed from the session controller in 0.2.3 (the
+   * `models-remote` upgrade guide); calling it on a current host throws
+   * `sessionController.modelCatalog is not a function`. The service is read
+   * with `ctx.get` rather than declared in `inject` so a host that predates
+   * `modelController` still loads this plugin and uses the legacy call.
+   */
+  const readCatalog = () => {
+    const models = ctx.get('modelController')
+    if (models !== undefined && models !== null && typeof models.catalog === 'function') {
+      return models.catalog()
+    }
+    if (typeof sessionController.modelCatalog === 'function') {
+      return sessionController.modelCatalog()
+    }
+    throw new Error('unified-model: no model catalog API is available on this host')
+  }
+
   // 1. Everything the client needs to render the panel: the model catalog (with
   //    each model's published effort levels), the current default, and every
   //    session's current selection.
@@ -425,7 +454,7 @@ export function apply(ctx) {
       try {
         const signal = new AbortController().signal
         const [catalog, listed] = await Promise.all([
-          sessionController.modelCatalog(),
+          readCatalog(),
           sessionController.list({}, signal),
         ])
         const sessions = []
@@ -514,7 +543,7 @@ export function apply(ctx) {
       // any session: an unknown model or an unsupported effort must fail the
       // request, not 60 individual sessions.
       try {
-        const probe = await sessionController.modelCatalog()
+        const probe = await readCatalog()
         const known = (probe?.groups ?? []).some((group) =>
           group.id === target.provider && (group.models ?? []).some((model) => model.id === target.model))
         if (!known) {

@@ -1,6 +1,6 @@
 {
   "name": "dsh-unified-model",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Switch model and reasoning effort across every DeepSeek Harness session at once — one control, all conversations, effort included.",
   "type": "module",
   "license": "MIT",
